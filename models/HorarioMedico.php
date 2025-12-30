@@ -1,0 +1,117 @@
+<?php
+class HorarioMedico
+{
+    private $conn;
+    private $table = "regionalclinic.horarios_medico";
+
+    public function __construct($db)
+    {
+        $this->conn = $db;
+    }
+
+    public function getByMedico($id_medico)
+    {
+        $sql = "SELECT * FROM $this->table WHERE id_medico = :id_medico AND activo = true";
+        $stmt = $this->conn->prepare($sql);
+        $params = [':id_medico' => $id_medico];
+        error_log("HorarioMedico::getByMedico() SQL: $sql | Params: " . json_encode($params));
+        $stmt->execute($params);
+        return $stmt->fetchAll(PDO::FETCH_ASSOC);
+    }
+
+    public function getFranjasDisponibles($id_medico, $dia_semana, $fecha)
+    {
+        // ✅ 1. No permitir fechas pasadas
+        if ($fecha < date('Y-m-d')) {
+            return [];
+        }
+
+        // 2. Bloques horarios
+        $sql = "SELECT hora_inicio, hora_fin, duracion_minutos
+            FROM $this->table
+            WHERE id_medico = :id_medico AND dia_semana = :dia AND activo = true";
+        $stmt = $this->conn->prepare($sql);
+        $params = [':id_medico' => $id_medico, ':dia' => $dia_semana];
+        error_log("HorarioMedico::getFranjasDisponibles() SQL1: $sql | Params: " . json_encode($params));
+        $stmt->execute($params);
+        $bloques = $stmt->fetchAll(PDO::FETCH_ASSOC);
+        if (!$bloques)
+            return [];
+
+        // 3. Citas ocupadas
+        $sql2 = "SELECT hora::time AS hora FROM regionalclinic.citas
+             WHERE id_medico = :id_medico AND fecha = :fecha";
+        $stmt2 = $this->conn->prepare($sql2);
+        $params2 = [':id_medico' => $id_medico, ':fecha' => $fecha];
+        error_log("HorarioMedico::getFranjasDisponibles() SQL2: $sql2 | Params: " . json_encode($params2));
+        $stmt2->execute($params2);
+        $ocupadas = array_column($stmt2->fetchAll(PDO::FETCH_ASSOC), 'hora');
+
+        // 4. Generar franjas disponibles
+        $disponibles = [];
+        foreach ($bloques as $b) {
+            $inicio = strtotime($b['hora_inicio']);
+            $fin = strtotime($b['hora_fin']);
+            $duracion = $b['duracion_minutos'] ?: 30;
+            $salto = $duracion * 60;
+            for ($h = $inicio; $h < $fin; $h += $salto) {
+                $franja = date('H:i', $h);
+                if (!in_array($franja, $ocupadas)) {
+                    $disponibles[] = $franja;
+                }
+            }
+        }
+        return $disponibles;
+    }
+
+    /* Igual que getFranjasDisponibles() pero excluyendo una cita concreta */
+    public function getFranjasDisponiblesExcluyendo($id_medico, $dia_semana, $fecha, $id_cita_excluir)
+    {
+        if ($fecha < date('Y-m-d'))
+            return [];
+
+        // 1. bloques
+        $sql = "SELECT hora_inicio, hora_fin, duracion_minutos
+            FROM {$this->table}
+            WHERE id_medico = :id_medico
+              AND dia_semana = :dia
+              AND activo = true";
+        $stmt = $this->conn->prepare($sql);
+        $stmt->execute([':id_medico' => $id_medico, ':dia' => $dia_semana]);
+        $bloques = $stmt->fetchAll(PDO::FETCH_ASSOC);
+        if (!$bloques)
+            return [];
+
+        // 2. citas ocupadas (sin la que estamos editando)
+        $sql2 = "SELECT hora::time AS hora
+             FROM regionalclinic.citas
+             WHERE id_medico = :id_medico
+               AND fecha = :fecha
+               AND id_cita <> :id_cita";
+        $stmt2 = $this->conn->prepare($sql2);
+        $stmt2->execute([
+            ':id_medico' => $id_medico,
+            ':fecha' => $fecha,
+            ':id_cita' => $id_cita_excluir
+        ]);
+        $ocupadas = array_column($stmt2->fetchAll(PDO::FETCH_ASSOC), 'hora');
+
+        // 3. generar franjas libres
+        $disponibles = [];
+        foreach ($bloques as $b) {
+            $inicio = strtotime($b['hora_inicio']);
+            $fin = strtotime($b['hora_fin']);
+            $duracion = $b['duracion_minutos'] ?: 30;
+            $salto = $duracion * 60;
+            for ($h = $inicio; $h < $fin; $h += $salto) {
+                $franja = date('H:i', $h);
+                if (!in_array($franja, $ocupadas)) {
+                    $disponibles[] = $franja;
+                }
+            }
+        }
+        return $disponibles;
+    }
+
+}
+?>
