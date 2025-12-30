@@ -53,7 +53,10 @@ function handleIntent(intent) {
       handleMenuOption("4");
       break;
     default:
-      addMessage("No entendí lo que quieres decir. Por favor, intenta de nuevo.", "bot");
+      addMessage(
+        "No entendí lo que quieres decir. Por favor, intenta de nuevo.",
+        "bot"
+      );
   }
 }
 
@@ -121,25 +124,36 @@ function sendMessage() {
     );
     step = "menu";
   } else if (step === "menu") {
-    // Si es un número, lo manejamos como una opción de menú
-    if (/^[1-4]$/.test(msg)) {
-      handleMenuOption(msg);
-    } else {
-      // Si no, lo procesamos como lenguaje natural
-      fetch("controllers/NlpController.php", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ message: msg }),
+  if (/^[1-4]$/.test(msg)) {
+    handleMenuOption(msg);
+  } else {
+    console.log("🧠 Enviando a PLN:", msg);
+    fetch("nlp", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ message: msg }),
+    })
+      .then((res) => {
+        if (!res.ok) throw new Error("Respuesta HTTP no ok");
+        return res.json();
       })
-        .then((res) => res.json())
-        .then((data) => {
+      .then((data) => {
+        console.log("📥 Respuesta PLN:", data);
+        if (data.intent) {
           handleIntent(data.intent);
-        });
-    }
-  } else if (step === "especialidad") {
+        } else {
+          addMessage("No entendí lo que quieres decir. Por favor, intenta de nuevo.", "bot");
+        }
+      })
+      .catch((err) => {
+        console.error("❌ Error al llamar PLN:", err);
+        addMessage("Error al procesar tu mensaje. Intenta más tarde.", "bot");
+      });
+  }
+} else if (step === "especialidad") {
     const entrada = msg.trim().toLowerCase(); // normalizamos
 
-    fetch("controllers/ChatbotController.php", {
+    fetch("chatbot", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ action: "get_especialidades" }),
@@ -170,7 +184,7 @@ function sendMessage() {
         data.especialidad = list[indice];
 
         // continuamos con médicos
-        fetch("controllers/ChatbotController.php", {
+        fetch("chatbot.php", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({

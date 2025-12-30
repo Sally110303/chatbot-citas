@@ -9,6 +9,10 @@ use App\Models\Medico;
 use App\Models\Usuario;
 use PDO;
 
+$input = json_decode(file_get_contents("php://input"), true);
+error_log("📦 Body recibido: " . file_get_contents("php://input"));
+error_log("📦 Acción recibida: " . ($input['action'] ?? 'null'));
+
 error_log("📡 ChatbotController.php fue llamado");
 header('Content-Type: application/json');
 
