@@ -152,7 +152,7 @@
 </head>
 
 <body>
-    <h2>Chatbot - Clinica Regional</h2>
+    <h2>Chatbot - Clinica Regiona</h2>
     <div id="chatbox"></div>
     <input type="text" id="input" placeholder="Escribe aquí...">
     <button onclick="sendMessage()">Enviar</button>
