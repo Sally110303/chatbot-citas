@@ -1,11 +1,8 @@
 <?php
 require_once 'vendor/autoload.php';
-require_once 'config/Database.php';
-require_once 'controllers/ChatbotController.php';
-require_once 'models/Cita.php';
-require_once 'models/HorarioMedico.php';
-require_once 'models/Medico.php';
-require_once 'models/Usuario.php';
+
+use App\Config\Database;
+use App\Controllers\ChatbotController;
 
 $uri = parse_url($_SERVER['REQUEST_URI'], PHP_URL_PATH);
 $uri = trim($uri, '/');
