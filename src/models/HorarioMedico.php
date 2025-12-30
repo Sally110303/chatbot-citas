@@ -1,4 +1,9 @@
 <?php
+
+namespace App\Models;
+
+use PDO;
+
 class HorarioMedico
 {
     private $conn;
@@ -114,4 +119,3 @@ class HorarioMedico
     }
 
 }
-?>

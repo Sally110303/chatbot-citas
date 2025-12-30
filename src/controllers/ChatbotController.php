@@ -1,16 +1,22 @@
 <?php
+
+namespace App\Controllers;
+
+use App\Config\Database;
+use App\Models\Cita;
+use App\Models\HorarioMedico;
+use App\Models\Medico;
+use App\Models\Usuario;
+use PDO;
+
 error_log("📡 ChatbotController.php fue llamado");
 header('Content-Type: application/json');
 
-require_once __DIR__ . '/../config/Database.php';
-require_once __DIR__ . '/../models/Usuario.php';
-require_once __DIR__ . '/../models/Medico.php';
-require_once __DIR__ . '/../models/HorarioMedico.php';
-require_once __DIR__ . '/../models/Cita.php';
+require_once __DIR__ . '/../../vendor/autoload.php';
 
 try {
     $db = (new Database())->connect();
-} catch (Exception $e) {
+} catch (\Exception $e) {
     http_response_code(500);
     echo json_encode(['error' => 'No se pudo conectar a la base de datos.']);
     exit;
@@ -76,7 +82,7 @@ switch ($action) {
             ]);
 
             echo json_encode(['success' => $resultado]);
-        } catch (Exception $e) {
+        } catch (\Exception $e) {
             http_response_code(500);
             error_log("❌ Error al crear cita: " . $e->getMessage());
             echo json_encode(['error' => $e->getMessage()]);
@@ -196,14 +202,14 @@ switch ($action) {
         // 2. generamos los días del mes que caen en esos días
         $primerDia = date('Y-m-01', strtotime($mes));
         $ultimoDia = date('Y-m-t', strtotime($mes));
-        $fecha = new DateTime($primerDia);
+        $fecha = new \DateTime($primerDia);
         $dias = [];               // ['2025-12-02','2025-12-04'...]
         while ($fecha->format('Y-m-d') <= $ultimoDia) {
             $dw = (int) $fecha->format('N');   // 1=lunes ... 7=domingo
             if (in_array($dw, $diasSemana)) {
                 $dias[] = $fecha->format('Y-m-d');
             }
-            $fecha->add(new DateInterval('P1D'));
+            $fecha->add(new \DateInterval('P1D'));
         }
         echo json_encode($dias);
         break;
@@ -242,4 +248,3 @@ switch ($action) {
     default:
         echo json_encode(['error' => 'Acción no válida']);
 }
-?>

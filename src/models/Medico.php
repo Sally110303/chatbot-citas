@@ -1,13 +1,21 @@
 <?php
-class Medico {
+
+namespace App\Models;
+
+use PDO;
+
+class Medico
+{
     private $conn;
     private $table = "regionalclinic.medicos";
 
-    public function __construct($db) {
+    public function __construct($db)
+    {
         $this->conn = $db;
     }
 
-    public function getByEspecialidad($especialidad) {
+    public function getByEspecialidad($especialidad)
+    {
         $sql = "SELECT m.*, u.primer_nombre, u.apellido_paterno 
                 FROM $this->table m
                 JOIN usuarios u ON m.id_usuario = u.id_usuario
@@ -19,7 +27,8 @@ class Medico {
         return $stmt->fetchAll(PDO::FETCH_ASSOC);
     }
 
-    public function getById($id_medico) {
+    public function getById($id_medico)
+    {
         $sql = "SELECT m.*, u.primer_nombre, u.apellido_paterno 
                 FROM $this->table m
                 JOIN usuarios u ON m.id_usuario = u.id_usuario
@@ -31,4 +40,3 @@ class Medico {
         return $stmt->fetch(PDO::FETCH_ASSOC);
     }
 }
-?>

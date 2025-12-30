@@ -1,4 +1,9 @@
 <?php
+
+namespace App\Models;
+
+use PDO;
+
 class Cita
 {
     private $conn;
@@ -39,7 +44,7 @@ class Cita
     public function create($data)
     {
         if ($this->haySolapamiento($data['id_medico'], $data['fecha'], $data['hora'])) {
-            throw new Exception("El horario seleccionado ya está ocupado.");
+            throw new \Exception("El horario seleccionado ya está ocupado.");
         }
 
         $sql = "INSERT INTO $this->table 
@@ -77,7 +82,7 @@ class Cita
     {
         if (isset($campos['fecha'], $campos['hora'], $campos['id_medico'])) {
             if ($this->haySolapamiento($campos['id_medico'], $campos['fecha'], $campos['hora'], $id_cita)) {
-                throw new Exception("El nuevo horario seleccionado ya está ocupado.");
+                throw new \Exception("El nuevo horario seleccionado ya está ocupado.");
             }
         }
         $sets = [];
@@ -105,4 +110,3 @@ class Cita
         return $stmt->rowCount() > 0;
     }
 }
-?>
