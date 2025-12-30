@@ -1,4 +1,9 @@
 <?php
+
+namespace App\Models;
+
+use PDO;
+
 class Cita
 {
     private $conn;
@@ -39,7 +44,7 @@ class Cita
     public function create($data)
     {
         if ($this->haySolapamiento($data['id_medico'], $data['fecha'], $data['hora'])) {
-            throw new Exception("El horario seleccionado ya está ocupado.");
+            throw new \Exception("El horario seleccionado ya está ocupado.");
         }
 
         $sql = "INSERT INTO $this->table 
@@ -77,7 +82,7 @@ class Cita
     {
         if (isset($campos['fecha'], $campos['hora'], $campos['id_medico'])) {
             if ($this->haySolapamiento($campos['id_medico'], $campos['fecha'], $campos['hora'], $id_cita)) {
-                throw new Exception("El nuevo horario seleccionado ya está ocupado.");
+                throw new \Exception("El nuevo horario seleccionado ya está ocupado.");
             }
         }
         $sets = [];
@@ -104,26 +109,4 @@ class Cita
         $stmt->execute($params);
         return $stmt->rowCount() > 0;
     }
-
-    public function getHorasOcupadas($id_medico, $fecha, $id_cita_excluir = null) {
-        $sql = "SELECT hora::text FROM $this->table
-                WHERE id_medico = :id_medico
-                  AND fecha = :fecha";
-        if ($id_cita_excluir) {
-            $sql .= " AND id_cita != :id_cita_excluir";
-        }
-
-        $stmt = $this->conn->prepare($sql);
-        $params = [
-            ':id_medico' => $id_medico,
-            ':fecha' => $fecha
-        ];
-        if ($id_cita_excluir) {
-            $params[':id_cita_excluir'] = $id_cita_excluir;
-        }
-        error_log("Cita::getHorasOcupadas() SQL: $sql | Params: " . json_encode($params));
-        $stmt->execute($params);
-        return $stmt->fetchAll(PDO::FETCH_COLUMN);
-    }
 }
-?>

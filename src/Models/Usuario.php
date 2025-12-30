@@ -1,4 +1,9 @@
 <?php
+
+namespace App\Models;
+
+use PDO;
+
 class Usuario
 {
     private $conn;
@@ -62,4 +67,3 @@ class Usuario
         return $stmt->fetchColumn();
     }
 }
-?>
