@@ -30,5 +30,13 @@ class Medico {
         $stmt->execute($params);
         return $stmt->fetch(PDO::FETCH_ASSOC);
     }
+
+    public function getEspecialidades() {
+        $sql = "SELECT DISTINCT especialidad FROM $this->table";
+        $stmt = $this->conn->prepare($sql);
+        error_log("Medico::getEspecialidades() SQL: $sql");
+        $stmt->execute();
+        return $stmt->fetchAll(PDO::FETCH_COLUMN);
+    }
 }
 ?>

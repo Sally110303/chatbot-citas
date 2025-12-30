@@ -113,5 +113,27 @@ class HorarioMedico
         return $disponibles;
     }
 
+    public function getDiasConHorario($id_medico, $mes)
+    {
+        $sql = "SELECT DISTINCT dia_semana
+                FROM {$this->table}
+                WHERE id_medico = :id AND activo = true";
+        $stmt = $this->conn->prepare($sql);
+        $stmt->execute([':id' => $id_medico]);
+        $diasSemana = $stmt->fetchAll(PDO::FETCH_COLUMN);
+
+        $primerDia = date('Y-m-01', strtotime($mes));
+        $ultimoDia = date('Y-m-t', strtotime($mes));
+        $fecha = new \DateTime($primerDia);
+        $dias = [];
+        while ($fecha->format('Y-m-d') <= $ultimoDia) {
+            $dw = (int) $fecha->format('N');
+            if (in_array($dw, $diasSemana)) {
+                $dias[] = $fecha->format('Y-m-d');
+            }
+            $fecha->add(new \DateInterval('P1D'));
+        }
+        return $dias;
+    }
 }
 ?>
