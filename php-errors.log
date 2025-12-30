@@ -1,0 +1,3 @@
+[30-Dec-2025 09:55:51 UTC] NlpController.php: Script started
+[30-Dec-2025 09:55:51 UTC] NlpController.php: Autoloader included successfully.
+[30-Dec-2025 09:55:51 UTC] NlpController.php: An error occurred: NlpService class not found after including autoloader.

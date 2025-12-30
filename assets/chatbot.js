@@ -38,53 +38,70 @@ function addMessage(text, sender) {
   }
 }
 
+function handleIntent(intent) {
+  switch (intent) {
+    case "agendar_cita":
+      handleMenuOption("1");
+      break;
+    case "consultar_cita":
+      handleMenuOption("2");
+      break;
+    case "editar_cita":
+      handleMenuOption("3");
+      break;
+    case "eliminar_cita":
+      handleMenuOption("4");
+      break;
+    default:
+      addMessage("No entendí lo que quieres decir. Por favor, intenta de nuevo.", "bot");
+  }
+}
+
+function handleMenuOption(opc) {
+  // solo aceptamos un dígito entre 1 y 4
+  if (!/^[1-4]$/.test(opc)) {
+    addMessage("❌ Opción no válida. Por favor ingresa 1, 2, 3 o 4.", "bot");
+    return; // no avanzamos
+  }
+
+  // ya es válido, proseguimos
+  switch (opc) {
+    case "1":
+      fetch("controllers/ChatbotController.php", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "get_especialidades" }),
+      })
+        .then((res) => res.json())
+        .then((list) => {
+          addMessage("Elige especialidad: " + list.join(", "), "bot");
+          step = "especialidad";
+        });
+      break;
+
+    case "2":
+      addMessage("Ingresa tu DNI para consultar tus citas:", "bot");
+      step = "consultar_dni";
+      break;
+
+    case "3":
+      addMessage("Ingresa tu DNI para editar tus citas:", "bot");
+      step = "editar_dni";
+      break;
+
+    case "4":
+      addMessage("Ingresa tu DNI para eliminar tus citas:", "bot");
+      step = "eliminar_dni";
+      break;
+  }
+}
+
 function sendMessage() {
   const input = document.getElementById("input");
   const msg = input.value.trim();
   if (!msg) return;
 
   addMessage(msg, "user");
-  /* ---------- DETECCIÓN DE INTENCIÓN GLOBAL ---------- */
-  const txt = normalizar(msg);
-  // si aún no ha pasado el menú, detectamos intención
-  if (step === "menu") {
-    if (
-      txt.includes("agendar") ||
-      txt.includes("cita") ||
-      txt.includes("reservar")
-    ) {
-      document.getElementById("input").value = "1";
-      sendMessage();
-      return;
-    }
-    if (
-      txt.includes("consultar") ||
-      txt.includes("ver") ||
-      txt.includes("mis")
-    ) {
-      document.getElementById("input").value = "2";
-      sendMessage();
-      return;
-    }
-    if (
-      txt.includes("editar") ||
-      txt.includes("cambiar") ||
-      txt.includes("modificar")
-    ) {
-      document.getElementById("input").value = "3";
-      sendMessage();
-      return;
-    }
-    if (
-      txt.includes("cancelar") ||
-      txt.includes("eliminar") ||
-      txt.includes("borrar")
-    ) {
-      document.getElementById("input").value = "4";
-      sendMessage();
-      return;
-    }
-  }
   input.value = "";
 
   if (step === "saludo") {
@@ -104,42 +121,20 @@ function sendMessage() {
     );
     step = "menu";
   } else if (step === "menu") {
-    const opc = msg.trim();
-    // solo aceptamos un dígito entre 1 y 4
-    if (!/^[1-4]$/.test(opc)) {
-      addMessage("❌ Opción no válida. Por favor ingresa 1, 2, 3 o 4.", "bot");
-      return; // no avanzamos
-    }
-
-    // ya es válido, proseguimos
-    switch (opc) {
-      case "1":
-        fetch("controllers/ChatbotController.php", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ action: "get_especialidades" }),
-        })
-          .then((res) => res.json())
-          .then((list) => {
-            addMessage("Elige especialidad: " + list.join(", "), "bot");
-            step = "especialidad";
-          });
-        break;
-
-      case "2":
-        addMessage("Ingresa tu DNI para consultar tus citas:", "bot");
-        step = "consultar_dni";
-        break;
-
-      case "3":
-        addMessage("Ingresa tu DNI para editar tus citas:", "bot");
-        step = "editar_dni";
-        break;
-
-      case "4":
-        addMessage("Ingresa tu DNI para eliminar tus citas:", "bot");
-        step = "eliminar_dni";
-        break;
+    // Si es un número, lo manejamos como una opción de menú
+    if (/^[1-4]$/.test(msg)) {
+      handleMenuOption(msg);
+    } else {
+      // Si no, lo procesamos como lenguaje natural
+      fetch("controllers/NlpController.php", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ message: msg }),
+      })
+        .then((res) => res.json())
+        .then((data) => {
+          handleIntent(data.intent);
+        });
     }
   } else if (step === "especialidad") {
     const entrada = msg.trim().toLowerCase(); // normalizamos
