@@ -17,7 +17,7 @@ class NlpService
 
     public function __construct()
     {
-        // 1. Cargar y preparar los datos de entrenamiento
+        // Cargar y preparar los datos de entrenamiento
         $samples = [
             'quiero una cita',
             'agendar una cita',
@@ -55,7 +55,7 @@ class NlpService
             'eliminar_cita',
         ];
 
-        // 2. Preprocesar el texto
+        // Preprocesar el texto
         $this->vectorizer = new TokenCountVectorizer(new WhitespaceTokenizer());
         $this->vectorizer->fit($samples);
         $this->vectorizer->transform($samples);
@@ -63,7 +63,7 @@ class NlpService
         $this->tfIdfTransformer = new TfIdfTransformer($samples);
         $this->tfIdfTransformer->transform($samples);
 
-        // 3. Entrenar el clasificador
+        // Entrenar el clasificador
         $this->classifier = new NaiveBayes();
         $this->classifier->train($samples, $labels);
     }

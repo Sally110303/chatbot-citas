@@ -47,7 +47,7 @@ class Medico
             ORDER BY especialidad";
     $stmt = $this->conn->prepare($sql);
     $stmt->execute();
-    return $stmt->fetchAll(\PDO::FETCH_COLUMN); // array simple
+    return $stmt->fetchAll(\PDO::FETCH_COLUMN); 
 }
 
 }

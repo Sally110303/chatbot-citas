@@ -4,7 +4,6 @@ namespace App\Controllers;
 
 use App\Services\NlpService;
 
-// Enable error logging
 ini_set('display_errors', 0);
 ini_set('log_errors', 1);
 ini_set('error_log', __DIR__ . '/../../php-errors.log');
@@ -12,7 +11,6 @@ ini_set('error_log', __DIR__ . '/../../php-errors.log');
 error_log("NlpController.php: Script started");
 
 try {
-    // Check if vendor autoload exists
     $autoload_path = __DIR__ . '/../../vendor/autoload.php';
     if (!file_exists($autoload_path)) {
         throw new Exception("Autoload file not found at: " . $autoload_path);
@@ -20,7 +18,6 @@ try {
     require_once $autoload_path;
     error_log("NlpController.php: Autoloader included successfully.");
 
-    // Check if NlpService class exists
     if (!class_exists('App\\Services\\NlpService')) {
         throw new Exception("NlpService class not found after including autoloader.");
     }

@@ -1,11 +1,10 @@
 let step = "saludo";
-// Saludo inicial al cargar la página
 window.addEventListener("DOMContentLoaded", () => {
   addMessage(
     "¡Hola! Bienvenido a Clinica Regional. ¿En qué puedo ayudarte hoy?\n\n(1) Agendar cita\n(2) Consultar cita\n(3) Editar cita\n(4) Eliminar cita",
     "bot"
   );
-  step = "menu"; // directamente al menú
+  step = "menu"; 
 });
 
 let data = {};
@@ -34,7 +33,7 @@ function addMessage(text, sender) {
       };
       container.appendChild(card);
     });
-    div.innerHTML = ""; // borramos el texto plano
+    div.innerHTML = "";
     div.appendChild(container);
   }
 }
@@ -138,7 +137,7 @@ function sendMessage() {
     // los demás casos siguen igual
     handleMenuOption(msg);
   } else if (step === "especialidad") {
-    const entrada = msg.trim().toLowerCase(); // normalizamos
+    const entrada = msg.trim().toLowerCase(); 
 
     fetch("/chatbot-citas/", {
       method: "POST",
@@ -164,7 +163,7 @@ function sendMessage() {
             "❌ Especialidad no válida. Por favor elige una de la lista.",
             "bot"
           );
-          return; // no avanzamos
+          return; 
         }
 
         // guardamos la forma original (con tildes y mayúsculas)
@@ -212,7 +211,7 @@ function sendMessage() {
 
     data.id_medico = encontrado.id_medico;
 
-    // ✅ LIMPIAR VARIABLES PREVIAS
+    // LIMPIAR VARIABLES PREVIAS
     data.hora = null;
     data.fecha = null;
 
@@ -236,7 +235,7 @@ function sendMessage() {
     addMessage("Ingresa tu DNI:", "bot");
     step = "dni";
   } else if (step === "esperando_dia_edicion") {
-    const fecha = msg; // La fecha viene del date picker
+    const fecha = msg; 
 
     // Validar que sea una fecha válida
     if (!fecha || !data.diasActivos.includes(fecha)) {
@@ -353,7 +352,7 @@ function sendMessage() {
       return;
     }
 
-    // ✅ VERIFICAR QUE TENGAMOS FECHA
+    // VERIFICAR QUE TENGAMOS FECHA
     if (!data.fecha) {
       addMessage("❌ Error: No se ha seleccionado una fecha válida.", "bot");
       step = "esperando_dia_calendario";
@@ -372,7 +371,7 @@ function sendMessage() {
           apellido: data.apellido,
           id_medico: parseInt(data.id_medico),
           tipo: data.especialidad,
-          fecha: data.fecha, // ← Aquí debe venir la fecha
+          fecha: data.fecha, 
           hora: data.hora,
         }),
       })
@@ -469,9 +468,9 @@ function sendMessage() {
 
     if (campo === "medico") {
     } else if (campo === "fecha") {
-      // 🔥 MODO EDITAR FECHA: Mostrar calendario completo
-      data.id_medico = data.citaSeleccionada.id_medico; // mismo médico
-      data.modoSoloHora = false; // Mostrar calendario completo
+      // MODO EDITAR FECHA: Mostrar calendario completo
+      data.id_medico = data.citaSeleccionada.id_medico; 
+      data.modoSoloHora = false; 
 
       addMessage("Elige una nueva fecha:", "bot");
 
@@ -486,7 +485,7 @@ function sendMessage() {
 
       // ... código existente ...
     } else if (campo === "hora") {
-      // 🔥 MODO EDICIÓN: Solo mostrar horarios, no calendario
+      // MODO EDICIÓN: Solo mostrar horarios, no calendario
       data.fecha = data.citaSeleccionada.fecha;
       data.id_medico = data.citaSeleccionada.id_medico;
 
@@ -515,7 +514,7 @@ function sendMessage() {
 
           // Crear contenedor de botones
           const container = document.createElement("div");
-          container.className = "esp-list"; // reutilizamos estilo
+          container.className = "esp-list"; 
 
           franjas.forEach((hora, index) => {
             const btn = document.createElement("div");
@@ -554,10 +553,10 @@ function sendMessage() {
           box.appendChild(container);
           box.scrollTop = box.scrollHeight;
 
-          step = "nombre"; // ya no necesitamos esperar input numérico
+          step = "nombre"; 
         });
     } else if (campo === "especialidad") {
-      // ... código existente ...
+      // ...
     }
   } else if (step === "editar_medico") {
     const id_medico = parseInt(msg);
@@ -667,10 +666,10 @@ function sendMessage() {
         data.fracasDisponibles = franjas;
         const lista = franjas.map((f, i) => `${i + 1}: ${f}`);
         addMessage("Horarios disponibles:\n" + lista.join("\n"), "bot");
-        step = "elegir_hora_edicion_manual"; // nuevo paso
+        step = "elegir_hora_edicion_manual"; 
       });
   } else if (step === "editar_hora") {
-    const horaUsuario = msg; // HH:MM
+    const horaUsuario = msg; 
     fetch("/chatbot-citas/", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -678,7 +677,7 @@ function sendMessage() {
         action: "actualizar_cita",
         id_cita: data.citaSeleccionada.id_cita,
         campos: {
-          fecha: data.fecha, // fecha que eligió
+          fecha: data.fecha, 
           hora: horaUsuario,
         },
       }),
@@ -705,7 +704,7 @@ function sendMessage() {
       .then((list) => {
         if (!list.includes(esp)) {
           addMessage("❌ Especialidad no válida. Inténtalo de nuevo.", "bot");
-          return; // no avanzamos
+          return; 
         }
         data.especialidad = esp;
         // ahora sí pedimos médicos
@@ -735,8 +734,8 @@ function sendMessage() {
         campos: {
           id_medico: id_medico,
           tipo: data.nuevaEspecialidad,
-          fecha: data.fecha, // fecha que eligió
-          hora: new Date().toTimeString().slice(0, 5), // ⏰ ahora
+          fecha: data.fecha, 
+          hora: new Date().toTimeString().slice(0, 5), 
         },
       }),
     })
@@ -873,7 +872,7 @@ function mostrarCalendario() {
     return;
   }
 
-  // 🔥 MODO CREAR: Mostrar todo el calendario
+  // MODO CREAR: Mostrar todo el calendario
   data.modoSoloHora = false;
 
   wrapper.style.display = "block";
@@ -884,7 +883,7 @@ function mostrarCalendario() {
   if (!dp) return;
 
   dp.focus();
-  dp.value = ""; // limpia para que change sí dispare
+  dp.value = ""; 
 
   // Listener para cuando cambie la fecha
   dp.onchange = () => {
@@ -895,7 +894,7 @@ function mostrarCalendario() {
       alert(
         "No es posible agendar con tanta anticipación; los horarios se actualizan mensualmente."
       );
-      dp.value = ""; // limpia la selección
+      dp.value = ""; 
       return;
     }
 
@@ -903,12 +902,12 @@ function mostrarCalendario() {
       alert("El médico no atiende ese día");
       return;
     }
-    // 🔥 Mostrar horarios para la fecha seleccionada
+    // Mostrar horarios para la fecha seleccionada
     obtenerHorarios(fecha);
   };
 
   // Agrega este listener en mostrarCalendario()
-  // ✅ BOTÓN CERRAR FUNCIONAL
+  // BOTÓN CERRAR FUNCIONAL
   if (closeBtn) {
     closeBtn.onclick = () => {
       wrapper.style.display = "none";
@@ -922,7 +921,7 @@ function mostrarCalendario() {
 }
 
 function obtenerHorarios(fecha) {
-  // ✅ BLOQUEO MES POSTERIOR
+  // BLOQUEO MES POSTERIOR
   if (!fechaEnMesActual(fecha)) {
     alert(
       "No es posible agendar con tanta anticipación; los horarios se actualizan mensualmente."
@@ -930,7 +929,7 @@ function obtenerHorarios(fecha) {
     return; // no continúa
   }
 
-  // ✅ VALIDAR PASO PARA EDICIÓN
+  // VALIDAR PASO PARA EDICIÓN
   const dia = new Date(fecha).getDay() || 7;
   const action = step.includes("edicion")
     ? "get_franjas_disponibles_edicion"
@@ -963,7 +962,7 @@ function obtenerHorarios(fecha) {
       const hourList = document.getElementById("hour-list");
       if (!hourList) return;
 
-      hourList.innerHTML = ""; // limpia lista previa
+      hourList.innerHTML = ""; 
 
       const disponibles = franjas.filter((f) => !ocupadas.includes(f));
 
@@ -976,21 +975,21 @@ function obtenerHorarios(fecha) {
         return;
       }
 
-      // 🔥 CREAR BOTONES DE HORARIO - SIN AUTOSELECCIÓN
+      // CREAR BOTONES DE HORARIO - SIN AUTOSELECCIÓN
       disponibles.forEach((hora, index) => {
         const btn = document.createElement("button");
         btn.textContent = hora;
         btn.style.cssText =
           "display:block; width:100%; margin:2px 0; padding:4px; border:1px solid #ccc; background:#f9f9f9; cursor:pointer;";
 
-        // ✅ EL USUARIO DEBE HACER CLIC PARA SELECCIONAR
+        // EL USUARIO DEBE HACER CLIC PARA SELECCIONAR
         btn.onclick = () => {
           data.hora = hora;
           data.fecha = fecha; // ✅ ASEGURAR QUE SE GUARDE LA FECHA
           addMessage(`Horario seleccionado: ${hora}`, "user");
 
           if (step === "esperando_dia_calendario") {
-            // ✅ MODO AGENDAR → pedir DNI
+            // MODO AGENDAR → pedir DNI
             addMessage("Ingresa tu DNI:", "bot");
             step = "dni";
             document.getElementById("cal-wrapper").style.display = "none";
@@ -998,7 +997,7 @@ function obtenerHorarios(fecha) {
             step === "esperando_dia_edicion" ||
             step === "elegir_hora_edicion"
           ) {
-            // ✅ MODO EDITAR → actualizar cita directamente
+            // MODO EDITAR → actualizar cita directamente
             fetch("/chatbot-citas/", {
               method: "POST",
               headers: { "Content-Type": "application/json" },
@@ -1033,11 +1032,11 @@ function cargarDiasActivos() {
   const datePicker = document.getElementById("date-picker");
   if (!datePicker) return;
 
-  // ✅ PERMITIR HASTA 1 AÑO ADELANTE (2026 incluido)
+  // PERMITIR HASTA 1 AÑO ADELANTE (2026 incluido)
   const fechaActual = new Date();
-  const fechaMaxima = new Date(fechaActual.getFullYear() + 1, 11, 31); // 31 dic del siguiente año
+  const fechaMaxima = new Date(fechaActual.getFullYear() + 1, 11, 31); 
 
-  // ✅ Cargar múltiples meses si es necesario
+  // Cargar múltiples meses si es necesario
   const mesesACargar = [];
   for (let i = 0; i < 12; i++) {
     const fecha = new Date(
@@ -1048,7 +1047,7 @@ function cargarDiasActivos() {
     mesesACargar.push(fecha.toISOString().slice(0, 7));
   }
 
-  // ✅ Hacer peticiones para todos los meses
+  // Hacer peticiones para todos los meses
   Promise.all(
     mesesACargar.map((mes) =>
       fetch("/chatbot-citas/", {
@@ -1062,7 +1061,7 @@ function cargarDiasActivos() {
       }).then((r) => r.json())
     )
   ).then((resultados) => {
-    // ✅ Combinar todos los días disponibles
+    // Combinar todos los días disponibles
     const todosLosDias = resultados.flat();
     data.diasActivos = todosLosDias;
 
@@ -1084,14 +1083,14 @@ function normalizar(texto) {
   return texto
     .toLowerCase()
     .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "") // quita tildes
-    .replace(/[^\w\s]/g, " ") // signos → espacio
+    .replace(/[\u0300-\u036f]/g, "") 
+    .replace(/[^\w\s]/g, " ") 
     .trim();
 }
 
 function fechaEnMesActual(fechaISO) {
   const hoy = new Date();
-  const mesActual = hoy.getFullYear() * 12 + hoy.getMonth(); // número único
+  const mesActual = hoy.getFullYear() * 12 + hoy.getMonth(); 
   const fecha = new Date(fechaISO);
   const mesElegido = fecha.getFullYear() * 12 + fecha.getMonth();
   return mesElegido === mesActual;

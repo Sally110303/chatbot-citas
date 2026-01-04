@@ -148,7 +148,7 @@
             border-color: #0ea5e9;
         }
 
-        /* En tu chatbot.php, agrega estos estilos */
+        /* Chatbot */
         #hour-list button {
             background: #f1f1f1 !important;
             color: #333 !important;

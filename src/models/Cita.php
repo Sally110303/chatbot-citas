@@ -128,7 +128,7 @@ class Cita
             $params[':id_cita'] = $id_cita_excluir;
         }
         $stmt->execute($params);
-        return $stmt->fetchAll(\PDO::FETCH_COLUMN); // ['08:00','08:30'...]
+        return $stmt->fetchAll(\PDO::FETCH_COLUMN); 
     }
 
 }

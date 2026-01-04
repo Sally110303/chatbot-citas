@@ -26,12 +26,12 @@ class HorarioMedico
 
     public function getFranjasDisponibles($id_medico, $dia_semana, $fecha)
     {
-        // ✅ 1. No permitir fechas pasadas
+        // No permitir fechas pasadas
         if ($fecha < date('Y-m-d')) {
             return [];
         }
 
-        // 2. Bloques horarios
+        // Bloques horarios
         $sql = "SELECT hora_inicio, hora_fin, duracion_minutos
             FROM $this->table
             WHERE id_medico = :id_medico AND dia_semana = :dia AND activo = true";
@@ -43,7 +43,7 @@ class HorarioMedico
         if (!$bloques)
             return [];
 
-        // 3. Citas ocupadas
+        // Citas ocupadas
         $sql2 = "SELECT hora::time AS hora FROM regionalclinic.citas
              WHERE id_medico = :id_medico AND fecha = :fecha";
         $stmt2 = $this->conn->prepare($sql2);
@@ -52,7 +52,7 @@ class HorarioMedico
         $stmt2->execute($params2);
         $ocupadas = array_column($stmt2->fetchAll(PDO::FETCH_ASSOC), 'hora');
 
-        // 4. Generar franjas disponibles
+        // Generar franjas disponibles
         $disponibles = [];
         foreach ($bloques as $b) {
             $inicio = strtotime($b['hora_inicio']);
@@ -75,7 +75,7 @@ class HorarioMedico
         if ($fecha < date('Y-m-d'))
             return [];
 
-        // 1. bloques
+        // bloques
         $sql = "SELECT hora_inicio, hora_fin, duracion_minutos
             FROM {$this->table}
             WHERE id_medico = :id_medico
@@ -87,7 +87,7 @@ class HorarioMedico
         if (!$bloques)
             return [];
 
-        // 2. citas ocupadas (sin la que estamos editando)
+        // citas ocupadas (sin la que estamos editando)
         $sql2 = "SELECT hora::time AS hora
              FROM regionalclinic.citas
              WHERE id_medico = :id_medico
@@ -101,7 +101,7 @@ class HorarioMedico
         ]);
         $ocupadas = array_column($stmt2->fetchAll(PDO::FETCH_ASSOC), 'hora');
 
-        // 3. generar franjas libres
+        // generar franjas libres
         $disponibles = [];
         foreach ($bloques as $b) {
             $inicio = strtotime($b['hora_inicio']);
@@ -119,17 +119,16 @@ class HorarioMedico
     }
     public function getDiasConHorario($id_medico, $mes)
     {
-        // $mes = '2025-12'
         $sql = "SELECT DISTINCT dia_semana
             FROM regionalclinic.horarios_medico
             WHERE id_medico = :id_medico
               AND activo = true";
         $stmt = $this->conn->prepare($sql);
         $stmt->execute([':id_medico' => $id_medico]);
-        $diasSemana = $stmt->fetchAll(\PDO::FETCH_COLUMN); // [1,2,3,4,5]
+        $diasSemana = $stmt->fetchAll(\PDO::FETCH_COLUMN); 
 
         // Convertimos números de día a fechas del mes pedido
-        $anyoMes = explode('-', $mes); // ['2025','12']
+        $anyoMes = explode('-', $mes); 
         $primerDia = new \DateTime("{$anyoMes[0]}-{$anyoMes[1]}-01");
         $ultimoDia = clone $primerDia;
         $ultimoDia->modify('last day of this month');
@@ -139,12 +138,11 @@ class HorarioMedico
         $periodo = new \DatePeriod($primerDia, $intervalo, $ultimoDia->modify('+1 day'));
 
         foreach ($periodo as $dia) {
-            // domingo = 7, lunes = 1 ... sábado = 6
             $numDia = (int) $dia->format('N');
             if (in_array($numDia, $diasSemana)) {
                 $fechas[] = $dia->format('Y-m-d');
             }
         }
-        return $fechas; // ['2025-12-02','2025-12-03'...]
+        return $fechas; 
     }
 }
