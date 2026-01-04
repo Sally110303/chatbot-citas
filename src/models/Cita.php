@@ -109,4 +109,26 @@ class Cita
         $stmt->execute($params);
         return $stmt->rowCount() > 0;
     }
+
+    public function getHorasOcupadas($id_medico, $fecha, $id_cita_excluir = null)
+    {
+        $sql = "SELECT hora::time AS hora
+            FROM regionalclinic.citas
+            WHERE id_medico = :id_medico
+              AND fecha = :fecha";
+        if ($id_cita_excluir) {
+            $sql .= " AND id_cita <> :id_cita";
+        }
+        $stmt = $this->conn->prepare($sql);
+        $params = [
+            ':id_medico' => $id_medico,
+            ':fecha' => $fecha
+        ];
+        if ($id_cita_excluir) {
+            $params[':id_cita'] = $id_cita_excluir;
+        }
+        $stmt->execute($params);
+        return $stmt->fetchAll(\PDO::FETCH_COLUMN); // ['08:00','08:30'...]
+    }
+
 }

@@ -147,8 +147,27 @@
             color: #fff;
             border-color: #0ea5e9;
         }
+
+        /* En tu chatbot.php, agrega estos estilos */
+        #hour-list button {
+            background: #f1f1f1 !important;
+            color: #333 !important;
+            border: 1px solid #ccc !important;
+            border-radius: 4px !important;
+            cursor: pointer !important;
+            padding: 6px !important;
+            margin: 2px 0 !important;
+            width: 100% !important;
+            transition: background 0.2s !important;
+        }
+
+        #hour-list button:hover {
+            background: #0078d4 !important;
+            color: #fff !important;
+            border-color: #0078d4 !important;
+        }
     </style>
-    
+
 </head>
 
 <body>
@@ -168,6 +187,10 @@
         <div id="hour-list" style="margin-top:6px; max-height:120px; overflow-y:auto;"></div>
         <button id="close-cal" style="margin-top:6px; width:100%; font-size:12px;">Cerrar</button>
     </div>
+
+    <!-- ===== CONTENEDOR DE HORARIOS (SIN CALENDARIO) ===== -->
+    <div id="hour-list" style="margin-top: 8px; max-height: 150px; overflow-y: auto;"></div>
+
 </body>
 
 </html>

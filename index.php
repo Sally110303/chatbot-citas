@@ -7,6 +7,12 @@ use App\Controllers\ChatbotController;
 $uri = parse_url($_SERVER['REQUEST_URI'], PHP_URL_PATH);
 $uri = trim($uri, '/');
 
+// si la petición es POST y trae JSON, forzamos la ruta 'chatbot'
+if ($_SERVER['REQUEST_METHOD'] === 'POST' &&
+    strpos($_SERVER['CONTENT_TYPE'] ?? '', 'application/json') !== false) {
+    $uri = 'chatbot';
+}
+
 error_log("🔍 URI recibida: '$uri'");
 
 switch ($uri) {

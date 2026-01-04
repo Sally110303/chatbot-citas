@@ -2,9 +2,10 @@ let step = "saludo";
 // Saludo inicial al cargar la página
 window.addEventListener("DOMContentLoaded", () => {
   addMessage(
-    "¡Hola! Bienvenido a Clinica Regional. ¿Cuál es tu nombre?",
+    "¡Hola! Bienvenido a Clinica Regional. ¿En qué puedo ayudarte hoy?\n\n(1) Agendar cita\n(2) Consultar cita\n(3) Editar cita\n(4) Eliminar cita",
     "bot"
   );
+  step = "menu"; // directamente al menú
 });
 
 let data = {};
@@ -70,7 +71,7 @@ function handleMenuOption(opc) {
   // ya es válido, proseguimos
   switch (opc) {
     case "1":
-      fetch("controllers/ChatbotController.php", {
+      fetch("/chatbot-citas/.php", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ action: "get_especialidades" }),
@@ -124,36 +125,22 @@ function sendMessage() {
     );
     step = "menu";
   } else if (step === "menu") {
-  if (/^[1-4]$/.test(msg)) {
+    if (!/^[1-4]$/.test(msg)) {
+      addMessage("❌ Opción no válida. Por favor ingresa 1, 2, 3 o 4.", "bot");
+      return;
+    }
+    if (msg === "1") {
+      // AGENDAR → pedir nombre y apellido primero
+      addMessage("Para agendar tu cita, dime tu nombre:", "bot");
+      step = "pedir_nombre";
+      return;
+    }
+    // los demás casos siguen igual
     handleMenuOption(msg);
-  } else {
-    console.log("🧠 Enviando a PLN:", msg);
-    fetch("nlp", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ message: msg }),
-    })
-      .then((res) => {
-        if (!res.ok) throw new Error("Respuesta HTTP no ok");
-        return res.json();
-      })
-      .then((data) => {
-        console.log("📥 Respuesta PLN:", data);
-        if (data.intent) {
-          handleIntent(data.intent);
-        } else {
-          addMessage("No entendí lo que quieres decir. Por favor, intenta de nuevo.", "bot");
-        }
-      })
-      .catch((err) => {
-        console.error("❌ Error al llamar PLN:", err);
-        addMessage("Error al procesar tu mensaje. Intenta más tarde.", "bot");
-      });
-  }
-} else if (step === "especialidad") {
+  } else if (step === "especialidad") {
     const entrada = msg.trim().toLowerCase(); // normalizamos
 
-    fetch("chatbot", {
+    fetch("/chatbot-citas/", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ action: "get_especialidades" }),
@@ -184,7 +171,7 @@ function sendMessage() {
         data.especialidad = list[indice];
 
         // continuamos con médicos
-        fetch("chatbot.php", {
+        fetch("/chatbot-citas/", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
@@ -210,7 +197,6 @@ function sendMessage() {
       .replace(/[\u0300-\u036f]/g, "");
     const medicos = data.medicos;
 
-    // búsqueda por NOMBRE o APELLIDO (coincidencia parcial)
     const encontrado = medicos.find((m) => {
       const nom = (m.primer_nombre + " " + m.apellido_paterno)
         .toLowerCase()
@@ -225,9 +211,20 @@ function sendMessage() {
     }
 
     data.id_medico = encontrado.id_medico;
+
+    // ✅ LIMPIAR VARIABLES PREVIAS
+    data.hora = null;
+    data.fecha = null;
+
     addMessage("Elige un día en el calendario:", "bot");
+
+    // Limpiar horarios previos
+    const hourList = document.getElementById("hour-list");
+    if (hourList) hourList.innerHTML = "";
+
     mostrarCalendario();
     cargarDiasActivos();
+
     step = "esperando_dia_calendario";
   } else if (step === "elegir_franja") {
     const idx = parseInt(msg) - 1;
@@ -239,15 +236,25 @@ function sendMessage() {
     addMessage("Ingresa tu DNI:", "bot");
     step = "dni";
   } else if (step === "esperando_dia_edicion") {
-    const diaSemana = new Date(data.fecha).getDay() || 7;
-    fetch("controllers/ChatbotController.php", {
+    const fecha = msg; // La fecha viene del date picker
+
+    // Validar que sea una fecha válida
+    if (!fecha || !data.diasActivos.includes(fecha)) {
+      addMessage("❌ Fecha no válida o el médico no atiende ese día.", "bot");
+      return;
+    }
+
+    data.fecha = fecha;
+
+    // Ahora pedir horario para esa fecha
+    fetch("/chatbot-citas/", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         action: "get_franjas_disponibles_edicion",
         id_medico: parseInt(data.id_medico),
-        dia_semana: diaSemana,
-        fecha: data.fecha,
+        dia_semana: new Date(fecha).getDay() || 7,
+        fecha: fecha,
         id_cita: data.citaSeleccionada.id_cita,
       }),
     })
@@ -259,36 +266,51 @@ function sendMessage() {
           step = "nombre";
           return;
         }
+
+        // Mostrar botones de horario
         data.fracasDisponibles = franjas;
-        const lista = franjas.map((f, i) => `${i + 1}: ${f}`);
-        addMessage("Horarios disponibles:\n" + lista.join("\n"), "bot");
-        step = "elegir_hora_edicion";
-      });
-  } else if (step === "esperando_dia_edicion") {
-    const diaSemana = new Date(data.fecha).getDay() || 7;
-    fetch("controllers/ChatbotController.php", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        action: "get_franjas_disponibles_edicion",
-        id_medico: parseInt(data.id_medico),
-        dia_semana: diaSemana,
-        fecha: data.fecha,
-        id_cita: data.citaSeleccionada.id_cita,
-      }),
-    })
-      .then((r) => r.json())
-      .then((res) => {
-        const franjas = res.franjas || [];
-        if (!franjas.length) {
-          addMessage("No hay horarios libres ese día.", "bot");
-          step = "nombre";
-          return;
+        const hourList = document.getElementById("hour-list");
+        if (hourList) {
+          hourList.innerHTML = "";
+          franjas.forEach((hora, index) => {
+            const btn = document.createElement("button");
+            btn.textContent = hora;
+            btn.style.cssText =
+              "display:block; width:100%; margin:2px 0; padding:4px; border:1px solid #ccc; background:#f9f9f9; cursor:pointer;";
+            btn.onclick = () => {
+              data.hora = hora;
+              addMessage(`Horario seleccionado: ${hora}`, "user");
+
+              // Actualizar cita
+              fetch("/chatbot-citas/", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                  action: "actualizar_cita",
+                  id_cita: data.citaSeleccionada.id_cita,
+                  campos: {
+                    fecha: data.fecha,
+                    hora: data.hora,
+                  },
+                }),
+              })
+                .then((res) => res.json())
+                .then((res) => {
+                  addMessage(
+                    res.success
+                      ? "✅ Fecha y hora actualizadas."
+                      : "❌ Error al actualizar.",
+                    "bot"
+                  );
+                  step = "nombre";
+                  document.getElementById("cal-wrapper").style.display = "none";
+                });
+            };
+            hourList.appendChild(btn);
+          });
         }
-        data.fracasDisponibles = franjas;
-        const lista = franjas.map((f, i) => `${i + 1}: ${f}`);
-        addMessage("Horarios disponibles:\n" + lista.join("\n"), "bot");
-        step = "elegir_hora_edicion";
+
+        step = "elegir_hora_edicion_manual";
       });
   } else if (step === "dni") {
     if (!/^\d{8}$/.test(msg.trim())) {
@@ -316,10 +338,30 @@ function sendMessage() {
       "bot"
     );
     step = "confirmar";
+    // En tu paso "confirmar", agrega validación:
   } else if (step === "confirmar") {
     const confirm = msg.trim().toLowerCase();
+
+    if (!data.dni) {
+      addMessage("Ingresa tu DNI:", "bot");
+      step = "dni_agendar";
+      return;
+    }
+    if (!data.celular) {
+      addMessage("Ingresa tu celular (9 dígitos):", "bot");
+      step = "celular_agendar";
+      return;
+    }
+
+    // ✅ VERIFICAR QUE TENGAMOS FECHA
+    if (!data.fecha) {
+      addMessage("❌ Error: No se ha seleccionado una fecha válida.", "bot");
+      step = "esperando_dia_calendario";
+      return;
+    }
+
     if (confirm === "si" || confirm.startsWith("si") || confirm === "sí") {
-      fetch("controllers/ChatbotController.php", {
+      fetch("/chatbot-citas/", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -330,7 +372,7 @@ function sendMessage() {
           apellido: data.apellido,
           id_medico: parseInt(data.id_medico),
           tipo: data.especialidad,
-          fecha: data.fecha,
+          fecha: data.fecha, // ← Aquí debe venir la fecha
           hora: data.hora,
         }),
       })
@@ -343,13 +385,19 @@ function sendMessage() {
             "bot"
           );
           step = "nombre";
+
+          addMessage(
+            "✅ Atención finalizada. Gracias por preferirnos. ¡Hasta pronto!",
+            "bot"
+          );
+          step = "fin";
         });
     } else {
       addMessage("❌ Proceso cancelado.", "bot");
       step = "nombre";
     }
   } else if (step === "consultar_dni") {
-    fetch("controllers/ChatbotController.php", {
+    fetch("/chatbot-citas/", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ action: "get_citas", dni: msg }),
@@ -367,10 +415,16 @@ function sendMessage() {
           });
         }
         step = "nombre";
+
+        addMessage(
+          "✅ Atención finalizada. Gracias por preferirnos. ¡Hasta pronto!",
+          "bot"
+        );
+        step = "fin";
       });
   } else if (step === "editar_dni") {
     data.dni = msg;
-    fetch("controllers/ChatbotController.php", {
+    fetch("/chatbot-citas/", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ action: "editar_cita", dni: msg }),
@@ -414,49 +468,100 @@ function sendMessage() {
     data.campoEditar = campo;
 
     if (campo === "medico") {
-      fetch("controllers/ChatbotController.php", {
+    } else if (campo === "fecha") {
+      // 🔥 MODO EDITAR FECHA: Mostrar calendario completo
+      data.id_medico = data.citaSeleccionada.id_medico; // mismo médico
+      data.modoSoloHora = false; // Mostrar calendario completo
+
+      addMessage("Elige una nueva fecha:", "bot");
+
+      // Limpiar horarios previos
+      const hourList = document.getElementById("hour-list");
+      if (hourList) hourList.innerHTML = "";
+
+      mostrarCalendario();
+      cargarDiasActivos();
+
+      step = "esperando_dia_edicion";
+
+      // ... código existente ...
+    } else if (campo === "hora") {
+      // 🔥 MODO EDICIÓN: Solo mostrar horarios, no calendario
+      data.fecha = data.citaSeleccionada.fecha;
+      data.id_medico = data.citaSeleccionada.id_medico;
+
+      addMessage("Elige un nuevo horario:", "bot");
+
+      fetch("/chatbot-citas/", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          action: "get_medicos",
-          especialidad: data.citaSeleccionada.especialidad,
+          action: "get_franjas_disponibles_edicion",
+          id_medico: parseInt(data.id_medico),
+          dia_semana: new Date(data.fecha).getDay() || 7,
+          fecha: data.fecha,
+          id_cita: data.citaSeleccionada.id_cita,
         }),
       })
-        .then((res) => res.json())
-        .then((medicos) => {
-          const nombres = medicos.map(
-            (m) => `${m.primer_nombre} ${m.apellido_paterno}`
-          );
-          addMessage("Elige nuevo médico:\n" + lista.join("\n"), "bot");
-          step = "editar_medico";
+        .then((r) => r.json())
+        .then((res) => {
+          const franjas = res.franjas || [];
+          if (!franjas.length) {
+            addMessage("No hay horarios libres ese día.", "bot");
+            step = "nombre";
+            return;
+          }
+          data.fracasDisponibles = franjas;
+
+          // Crear contenedor de botones
+          const container = document.createElement("div");
+          container.className = "esp-list"; // reutilizamos estilo
+
+          franjas.forEach((hora, index) => {
+            const btn = document.createElement("div");
+            btn.className = "esp-card";
+            btn.textContent = hora;
+            btn.onclick = () => {
+              data.hora = hora;
+              addMessage(`Horario seleccionado: ${hora}`, "user");
+
+              fetch("/chatbot-citas/", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                  action: "actualizar_cita",
+                  id_cita: data.citaSeleccionada.id_cita,
+                  campos: { fecha: data.fecha, hora: data.hora },
+                }),
+              })
+                .then((res) => res.json())
+                .then((res) => {
+                  addMessage(
+                    res.success
+                      ? "✅ Hora actualizada."
+                      : "❌ Error al actualizar.",
+                    "bot"
+                  );
+
+                  step = "nombre";
+                });
+            };
+            container.appendChild(btn);
+          });
+
+          // Insertar botones en el chat
+          const box = document.getElementById("chatbox");
+          box.appendChild(container);
+          box.scrollTop = box.scrollHeight;
+
+          step = "nombre"; // ya no necesitamos esperar input numérico
         });
-    } else if (campo === "fecha") {
-      data.id_medico = parseInt(data.citaSeleccionada.id_medico);
-      addMessage("Elige un día en el calendario:", "bot");
-      mostrarCalendario(); // 👉 muestra el calendario flotante
-      cargarDiasActivos(); // 👉 carga los días que atiende ese médico
-      step = "esperando_dia_edicion";
-    } else if (campo === "hora") {
-      addMessage("Ingresa nueva hora (HH:MM):", "bot");
-      step = "editar_hora";
     } else if (campo === "especialidad") {
-      fetch("controllers/ChatbotController.php", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ action: "get_especialidades" }),
-      })
-        .then((res) => res.json())
-        .then((especialidades) => {
-          addMessage(
-            "Elige nueva especialidad:\n" + especialidades.join("\n"),
-            "bot"
-          );
-          step = "editar_especialidad";
-        });
+      // ... código existente ...
     }
   } else if (step === "editar_medico") {
     const id_medico = parseInt(msg);
-    fetch("controllers/ChatbotController.php", {
+    fetch("/chatbot-citas/", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
@@ -482,7 +587,7 @@ function sendMessage() {
     data.hora = data.fracasDisponibles[idx];
 
     // Actualizar cita con fecha y hora que eligió
-    fetch("controllers/ChatbotController.php", {
+    fetch("/chatbot-citas/", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
@@ -503,10 +608,70 @@ function sendMessage() {
           "bot"
         );
         step = "nombre";
+
+        addMessage(
+          "✅ Atención finalizada. Gracias por preferirnos. ¡Hasta pronto!",
+          "bot"
+        );
+        step = "fin";
+      });
+  } else if (step === "elegir_hora_edicion_manual") {
+    const idx = parseInt(msg) - 1;
+    if (isNaN(idx) || !data.fracasDisponibles?.[idx]) {
+      addMessage("Opción inválida.", "bot");
+      return;
+    }
+    data.hora = data.fracasDisponibles[idx];
+
+    fetch("/chatbot-citas/", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        action: "actualizar_cita",
+        id_cita: data.citaSeleccionada.id_cita,
+        campos: {
+          fecha: data.fecha,
+          hora: data.hora,
+        },
+      }),
+    })
+      .then((r) => r.json())
+      .then((res) => {
+        addMessage(
+          res.success ? "✅ Hora actualizada." : "❌ Error al actualizar.",
+          "bot"
+        );
+        step = "nombre";
+      });
+  } else if (step === "esperando_hora_edicion") {
+    const dia = new Date(data.fecha).getDay() || 7;
+    fetch("/chatbot-citas/", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        action: "get_franjas_disponibles_edicion",
+        id_medico: parseInt(data.id_medico),
+        dia_semana: dia,
+        fecha: data.fecha,
+        id_cita: data.citaSeleccionada.id_cita,
+      }),
+    })
+      .then((r) => r.json())
+      .then((res) => {
+        const franjas = res.franjas || [];
+        if (!franjas.length) {
+          addMessage("No hay horarios libres ese día.", "bot");
+          step = "nombre";
+          return;
+        }
+        data.fracasDisponibles = franjas;
+        const lista = franjas.map((f, i) => `${i + 1}: ${f}`);
+        addMessage("Horarios disponibles:\n" + lista.join("\n"), "bot");
+        step = "elegir_hora_edicion_manual"; // nuevo paso
       });
   } else if (step === "editar_hora") {
     const horaUsuario = msg; // HH:MM
-    fetch("controllers/ChatbotController.php", {
+    fetch("/chatbot-citas/", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
@@ -531,7 +696,7 @@ function sendMessage() {
   } else if (step === "especialidad") {
     // normalizamos
     const esp = msg.trim();
-    fetch("controllers/ChatbotController.php", {
+    fetch("/chatbot-citas/", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ action: "get_especialidades" }),
@@ -544,7 +709,7 @@ function sendMessage() {
         }
         data.especialidad = esp;
         // ahora sí pedimos médicos
-        fetch("controllers/ChatbotController.php", {
+        fetch("/chatbot-citas/", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ action: "get_medicos", especialidad: esp }),
@@ -561,7 +726,7 @@ function sendMessage() {
       });
   } else if (step === "editar_medico_especialidad") {
     const id_medico = parseInt(msg);
-    fetch("controllers/ChatbotController.php", {
+    fetch("/chatbot-citas/", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
@@ -587,7 +752,7 @@ function sendMessage() {
       });
   } else if (step === "eliminar_dni") {
     data.dni = msg;
-    fetch("controllers/ChatbotController.php", {
+    fetch("/chatbot-citas/", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ action: "eliminar_cita", dni: msg }),
@@ -624,7 +789,7 @@ function sendMessage() {
   } else if (step === "confirmar_eliminar") {
     const confirm = msg.trim().toLowerCase();
     if (confirm === "si" || confirm.startsWith("si")) {
-      fetch("controllers/ChatbotController.php", {
+      fetch("/chatbot-citas/", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -641,11 +806,54 @@ function sendMessage() {
             "bot"
           );
           step = "nombre";
+
+          addMessage(
+            "✅ Atención finalizada. Gracias por preferirnos. ¡Hasta pronto!",
+            "bot"
+          );
+          step = "fin";
         });
     } else {
       addMessage("❌ Eliminación cancelada.", "bot");
       step = "nombre";
     }
+  } else if (step === "pedir_nombre") {
+    data.nombre = msg.trim();
+    addMessage("Ahora tu apellido:", "bot");
+    step = "pedir_apellido";
+  } else if (step === "pedir_apellido") {
+    data.apellido = msg.trim();
+    // continúa con especialidad (igual que antes)
+    fetch("/chatbot-citas/", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ action: "get_especialidades" }),
+    })
+      .then((res) => res.json())
+      .then((list) => {
+        addMessage("Elige especialidad: " + list.join(", "), "bot");
+        step = "especialidad";
+      });
+  } else if (step === "dni_agendar") {
+    if (!/^\d{8}$/.test(msg.trim())) {
+      addMessage("❌ DNI debe ser numérico de 8 dígitos.", "bot");
+      return;
+    }
+    data.dni = msg.trim();
+    addMessage("Ingresa tu celular (9 dígitos):", "bot");
+    step = "celular_agendar";
+  } else if (step === "celular_agendar") {
+    if (!/^\d{9}$/.test(msg.trim())) {
+      addMessage("❌ Celular debe ser numérico de 9 dígitos.", "bot");
+      return;
+    }
+    data.celular = msg.trim();
+    // volvemos a mostrar el resumen
+    addMessage(
+      `Resumen: Especialidad: ${data.especialidad}, Médico: ${data.id_medico}, Hora: ${data.hora}, DNI: ${data.dni}, Celular: ${data.celular}. ¿Confirmar? (si/no)`,
+      "bot"
+    );
+    step = "confirmar";
   }
 }
 
@@ -656,7 +864,6 @@ const hourList = document.getElementById("hour-list");
 const closeBtn = document.getElementById("close-cal");
 
 // Mostrar calendario cuando el bot pida fecha
-// Mostrar calendario cuando el bot pida fecha
 function mostrarCalendario() {
   console.log("🔔 mostrarCalendario() ejecutado");
 
@@ -665,90 +872,146 @@ function mostrarCalendario() {
     console.error("❌ #cal-wrapper no encontrado");
     return;
   }
+
+  // 🔥 MODO CREAR: Mostrar todo el calendario
+  data.modoSoloHora = false;
+
   wrapper.style.display = "block";
 
   const dp = document.getElementById("date-picker");
+  const closeBtn = document.getElementById("close-cal");
+
   if (!dp) return;
 
   dp.focus();
   dp.value = ""; // limpia para que change sí dispare
 
-  // Listener seguro
+  // Listener para cuando cambie la fecha
   dp.onchange = () => {
     const fecha = dp.value;
     if (!fecha) return;
+
+    if (!fechaEnMesActual(fecha)) {
+      alert(
+        "No es posible agendar con tanta anticipación; los horarios se actualizan mensualmente."
+      );
+      dp.value = ""; // limpia la selección
+      return;
+    }
+
     if (!data.diasActivos.includes(fecha)) {
       alert("El médico no atiende ese día");
       return;
     }
+    // 🔥 Mostrar horarios para la fecha seleccionada
     obtenerHorarios(fecha);
   };
 
-  // 👇 Refresca horarios incluso si ya hay una fecha seleccionada
-  if (dp.value) obtenerHorarios(dp.value);
+  // Agrega este listener en mostrarCalendario()
+  // ✅ BOTÓN CERRAR FUNCIONAL
+  if (closeBtn) {
+    closeBtn.onclick = () => {
+      wrapper.style.display = "none";
+      // Si estamos en modo crear, volver al paso anterior
+      if (step === "esperando_dia_calendario") {
+        step = "medico";
+        addMessage("Elige un médico de la lista:", "bot");
+      }
+    };
+  }
 }
 
-// Petición AJAX para horarios disponibles
 function obtenerHorarios(fecha) {
+  // ✅ BLOQUEO MES POSTERIOR
+  if (!fechaEnMesActual(fecha)) {
+    alert(
+      "No es posible agendar con tanta anticipación; los horarios se actualizan mensualmente."
+    );
+    return; // no continúa
+  }
+
+  // ✅ VALIDAR PASO PARA EDICIÓN
   const dia = new Date(fecha).getDay() || 7;
-  fetch(`controllers/ChatbotController.php?t=${Date.now()}`, {
-    // 👉 sin caché
+  const action = step.includes("edicion")
+    ? "get_franjas_disponibles_edicion"
+    : "get_franjas_disponibles";
+  const bodyData = step.includes("edicion")
+    ? {
+        action: action,
+        id_medico: parseInt(data.id_medico),
+        dia_semana: dia,
+        fecha: fecha,
+        id_cita: data.citaSeleccionada?.id_cita,
+      }
+    : {
+        action: action,
+        id_medico: parseInt(data.id_medico),
+        dia_semana: dia,
+        fecha: fecha,
+      };
+
+  fetch(`/chatbot-citas/?t=${Date.now()}`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({
-      action: "get_franjas_disponibles",
-      id_medico: parseInt(data.id_medico),
-      dia_semana: dia,
-      fecha: fecha,
-    }),
+    body: JSON.stringify(bodyData),
   })
     .then((r) => r.json())
     .then((res) => {
       const franjas = res.franjas || [];
-      const ocupadas = (res.ocupadas || []).map((h) => h.slice(0, 5)); // "08:00:00" → "08:00"
+      const ocupadas = (res.ocupadas || []).map((h) => h.slice(0, 5));
 
       const hourList = document.getElementById("hour-list");
-      if (!hourList) {
-        console.error("❌ hour-list no encontrado");
-        return;
-      }
-      hourList.innerHTML = "";
+      if (!hourList) return;
 
-      // ✅ Filtra solo horarios LIBRES
+      hourList.innerHTML = ""; // limpia lista previa
+
       const disponibles = franjas.filter((f) => !ocupadas.includes(f));
 
       if (!disponibles.length) {
-        hourList.innerHTML = "<small>Sin horarios libres</small>";
+        hourList.innerHTML = `
+          <small style="color: #666; display: block; text-align: center; padding: 10px;">
+            😔 No hay horarios libres para este día
+          </small>
+        `;
         return;
       }
 
-      disponibles.forEach((h) => {
-        const b = document.createElement("button");
-        b.textContent = h;
-        b.style.cssText = "width:100%;margin:2px 0;font-size:13px;padding:4px;";
-        b.onclick = () => {
-          addMessage(h, "user");
-          data.hora = h;
-          data.fecha = fecha;
+      // 🔥 CREAR BOTONES DE HORARIO - SIN AUTOSELECCIÓN
+      disponibles.forEach((hora, index) => {
+        const btn = document.createElement("button");
+        btn.textContent = hora;
+        btn.style.cssText =
+          "display:block; width:100%; margin:2px 0; padding:4px; border:1px solid #ccc; background:#f9f9f9; cursor:pointer;";
 
-          const wrapper = document.getElementById("cal-wrapper");
-          if (wrapper) wrapper.style.display = "none";
+        // ✅ EL USUARIO DEBE HACER CLIC PARA SELECCIONAR
+        btn.onclick = () => {
+          data.hora = hora;
+          data.fecha = fecha; // ✅ ASEGURAR QUE SE GUARDE LA FECHA
+          addMessage(`Horario seleccionado: ${hora}`, "user");
 
-          /* -------- flujo EDITAR -------- */
-          if (step === "esperando_dia_edicion") {
-            // Guardamos la hora que ya eligió
-            data.hora = h;
-            // Actualizamos la cita directamente
-            fetch("controllers/ChatbotController.php", {
+          if (step === "esperando_dia_calendario") {
+            // ✅ MODO AGENDAR → pedir DNI
+            addMessage("Ingresa tu DNI:", "bot");
+            step = "dni";
+            document.getElementById("cal-wrapper").style.display = "none";
+          } else if (
+            step === "esperando_dia_edicion" ||
+            step === "elegir_hora_edicion"
+          ) {
+            // ✅ MODO EDITAR → actualizar cita directamente
+            fetch("/chatbot-citas/", {
               method: "POST",
               headers: { "Content-Type": "application/json" },
               body: JSON.stringify({
                 action: "actualizar_cita",
                 id_cita: data.citaSeleccionada.id_cita,
-                campos: { fecha: data.fecha, hora: h },
+                campos: {
+                  fecha: data.fecha,
+                  hora: data.hora,
+                },
               }),
             })
-              .then((r) => r.json())
+              .then((res) => res.json())
               .then((res) => {
                 addMessage(
                   res.success
@@ -757,48 +1020,63 @@ function obtenerHorarios(fecha) {
                   "bot"
                 );
                 step = "nombre";
+                document.getElementById("cal-wrapper").style.display = "none";
               });
-            return;
           }
-
-          /* ---- flujo CREAR (seguir como antes) ---- */
-          if (step === "esperando_dia_calendario") {
-            addMessage("Ingresa tu DNI:", "bot");
-            step = "dni";
-          }
-
-          document.getElementById("input").focus();
         };
-        hourList.appendChild(b);
+        hourList.appendChild(btn);
       });
     });
 }
 
-/* ----------  CALENDARIO INTELIGENTE  ---------- */
 function cargarDiasActivos() {
-  console.log("🔔 cargarDiasActivos() ejecutado");
   const datePicker = document.getElementById("date-picker");
-  const hourList = document.getElementById("hour-list");
-  if (!datePicker || !hourList) {
-    console.error("❌ date-picker o hour-list no encontrados");
-    return;
+  if (!datePicker) return;
+
+  // ✅ PERMITIR HASTA 1 AÑO ADELANTE (2026 incluido)
+  const fechaActual = new Date();
+  const fechaMaxima = new Date(fechaActual.getFullYear() + 1, 11, 31); // 31 dic del siguiente año
+
+  // ✅ Cargar múltiples meses si es necesario
+  const mesesACargar = [];
+  for (let i = 0; i < 12; i++) {
+    const fecha = new Date(
+      fechaActual.getFullYear(),
+      fechaActual.getMonth() + i,
+      1
+    );
+    mesesACargar.push(fecha.toISOString().slice(0, 7));
   }
 
-  const mes = new Date().toISOString().slice(0, 7);
-  fetch("controllers/ChatbotController.php", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({
-      action: "get_dias_con_horario",
-      id_medico: data.id_medico,
-      mes,
-    }),
-  })
-    .then((r) => r.json())
-    .then((dias) => {
-      data.diasActivos = dias; // ['2025-12-02','2025-12-04'...]
-      datePicker.min = new Date().toISOString().slice(0, 10);
+  // ✅ Hacer peticiones para todos los meses
+  Promise.all(
+    mesesACargar.map((mes) =>
+      fetch("/chatbot-citas/", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "get_dias_con_horario",
+          id_medico: data.id_medico,
+          mes: mes,
+        }),
+      }).then((r) => r.json())
+    )
+  ).then((resultados) => {
+    // ✅ Combinar todos los días disponibles
+    const todosLosDias = resultados.flat();
+    data.diasActivos = todosLosDias;
+
+    datePicker.min = fechaActual.toISOString().slice(0, 10);
+    datePicker.max = fechaMaxima.toISOString().slice(0, 10);
+
+    datePicker.addEventListener("input", (e) => {
+      const val = e.target.value;
+      if (val && !data.diasActivos.includes(val)) {
+        alert("El médico no atiende ese día");
+        e.target.value = "";
+      }
     });
+  });
 }
 
 /* ---------- HELPERS PLN LIGERO ---------- */
@@ -809,4 +1087,12 @@ function normalizar(texto) {
     .replace(/[\u0300-\u036f]/g, "") // quita tildes
     .replace(/[^\w\s]/g, " ") // signos → espacio
     .trim();
+}
+
+function fechaEnMesActual(fechaISO) {
+  const hoy = new Date();
+  const mesActual = hoy.getFullYear() * 12 + hoy.getMonth(); // número único
+  const fecha = new Date(fechaISO);
+  const mesElegido = fecha.getFullYear() * 12 + fecha.getMonth();
+  return mesElegido === mesActual;
 }

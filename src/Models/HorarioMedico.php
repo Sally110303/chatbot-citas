@@ -117,5 +117,34 @@ class HorarioMedico
         }
         return $disponibles;
     }
+    public function getDiasConHorario($id_medico, $mes)
+    {
+        // $mes = '2025-12'
+        $sql = "SELECT DISTINCT dia_semana
+            FROM regionalclinic.horarios_medico
+            WHERE id_medico = :id_medico
+              AND activo = true";
+        $stmt = $this->conn->prepare($sql);
+        $stmt->execute([':id_medico' => $id_medico]);
+        $diasSemana = $stmt->fetchAll(\PDO::FETCH_COLUMN); // [1,2,3,4,5]
 
+        // Convertimos números de día a fechas del mes pedido
+        $anyoMes = explode('-', $mes); // ['2025','12']
+        $primerDia = new \DateTime("{$anyoMes[0]}-{$anyoMes[1]}-01");
+        $ultimoDia = clone $primerDia;
+        $ultimoDia->modify('last day of this month');
+
+        $fechas = [];
+        $intervalo = new \DateInterval('P1D');
+        $periodo = new \DatePeriod($primerDia, $intervalo, $ultimoDia->modify('+1 day'));
+
+        foreach ($periodo as $dia) {
+            // domingo = 7, lunes = 1 ... sábado = 6
+            $numDia = (int) $dia->format('N');
+            if (in_array($numDia, $diasSemana)) {
+                $fechas[] = $dia->format('Y-m-d');
+            }
+        }
+        return $fechas; // ['2025-12-02','2025-12-03'...]
+    }
 }

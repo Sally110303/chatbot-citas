@@ -1,5 +1,12 @@
 <?php
 
+namespace App\Controllers; 
+
+use App\Models\Cita;
+use App\Models\HorarioMedico;
+use App\Models\Medico;
+use App\Models\Usuario;
+
 class ChatbotController {
     private $db;
     private $input;
